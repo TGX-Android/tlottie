@@ -343,6 +343,9 @@ impl ShapeWalker<'_> {
     }
     let scope_start = arena.len();
     let jobs_start = pending.len();
+    // Found once per group: a look-ahead from each repeater would be quadratic in a long run of
+    // repeaters, whose copies a frame can raise above what the parser counted by easing.
+    let last_non_repeater = shapes.iter().rposition(|s| !matches!(s, Shape::Repeater(_)));
     for (shape_idx, shape) in shapes.iter().enumerate() {
       if pending.len() >= crate::Limits::default().max_paints_per_layer || arena.len() >= crate::Limits::default().max_shapes_per_layer {
         return Err(crate::Error::LimitExceeded(crate::Limit::RenderGeometry));
@@ -428,7 +431,7 @@ impl ShapeWalker<'_> {
             return Err(crate::Error::LimitExceeded(crate::Limit::RepeaterCopies));
           }
           let copies = copies.max(0.0) as usize;
-          let has_later_non_repeater = shapes.get(shape_idx + 1..).is_some_and(|rest| rest.iter().any(|s| !matches!(s, Shape::Repeater(_))));
+          let has_later_non_repeater = last_non_repeater.is_some_and(|last| last > shape_idx);
           if copies <= 1 || (!has_later_non_repeater && self.is_identity_opaque_repeater(rp, pending, jobs_start)) {
             continue;
           }
